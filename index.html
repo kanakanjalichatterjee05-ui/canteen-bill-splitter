@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Canteen / Hangout Bill Splitter</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="splitter.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true">🧾</div>
+        <div>
+          <h1>Canteen &amp; Hangout Bill Splitter</h1>
+          <p class="brand-subtitle">Split shared snacks, dishes, taxes &amp; extras down to the last cent</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" id="btn-load-sample" class="btn btn-ghost" title="Load a realistic canteen hangout bill">
+          Load Sample Bill
+        </button>
+        <button type="button" id="btn-reset-bill" class="btn btn-ghost btn-danger-text" title="Clear current bill and start fresh">
+          New Bill
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Two-Column Workspace -->
+    <main class="workspace">
+      <!-- Left Column: Bill Setup & Controls -->
+      <section class="editor-column" aria-label="Bill editor">
+        <!-- Session Info Card -->
+        <div class="card session-card">
+          <div class="session-grid">
+            <label class="field">
+              <span class="field-label">Hangout / Canteen Name</span>
+              <input type="text" id="bill-title" maxlength="40" placeholder="e.g., Campus Canteen Hangout" />
+            </label>
+
+            <label class="field">
+              <span class="field-label">Currency</span>
+              <select id="currency-select">
+                <option value="₹">₹ (INR)</option>
+                <option value="$">$ (USD)</option>
+                <option value="€">€ (EUR)</option>
+                <option value="£">£ (GBP)</option>
+                <option value="SGD ">SGD</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span class="field-label">Paid By (Optional)</span>
+              <select id="paid-by-select">
+                <option value="">Not specified</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <!-- Step 1: Participants -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>1. Friends &amp; Participants</h2>
+              <p class="card-hint">Add everyone at the table. Tip: separate multiple names with commas.</p>
+            </div>
+            <span class="count-pill" id="participant-count">0 people</span>
+          </div>
+
+          <form id="participant-form" class="inline-form" autocomplete="off">
+            <input
+              type="text"
+              id="participant-input"
+              placeholder="e.g., Aarav, Priya, Kabir..."
+              aria-label="Participant name or comma-separated names"
+            />
+            <button type="submit" class="btn btn-primary">Add Friend</button>
+          </form>
+
+          <div id="participants-list" class="participants-list" aria-live="polite"></div>
+        </div>
+
+        <!-- Step 2: Dishes & Shared Snacks -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>2. Snacks &amp; Dishes</h2>
+              <p class="card-hint">Add items and tap who shared each one. Shared dishes split equally among selected friends.</p>
+            </div>
+            <span class="count-pill" id="items-count">0 items</span>
+          </div>
+
+          <form id="item-form" class="item-form" autocomplete="off">
+            <div class="item-inputs-row">
+              <label class="field field-grow">
+                <span class="field-label">Item / Dish Name</span>
+                <input type="text" id="item-name" placeholder="e.g., Masala Maggi, Peri Peri Fries" required />
+              </label>
+
+              <label class="field field-qty">
+                <span class="field-label">Qty</span>
+                <input type="number" id="item-qty" min="1" step="1" value="1" required />
+              </label>
+
+              <label class="field field-price">
+                <span class="field-label">Unit Price</span>
+                <input type="number" id="item-price" min="0" step="0.01" placeholder="0.00" required />
+              </label>
+            </div>
+
+            <div class="assign-picker">
+              <div class="assign-picker-head">
+                <span class="field-label">Assign to:</span>
+                <div class="assign-quick-actions">
+                  <button type="button" id="btn-assign-all" class="btn-link">Select All</button>
+                  <span aria-hidden="true">·</span>
+                  <button type="button" id="btn-assign-none" class="btn-link">Clear</button>
+                </div>
+              </div>
+              <div id="new-item-assignees" class="chip-group"></div>
+            </div>
+
+            <div class="item-form-footer">
+              <div class="quick-snacks" aria-label="Quick snack presets">
+                <span class="quick-label">Quick add:</span>
+                <button type="button" class="snack-preset" data-name="Masala Chai" data-price="25">Chai</button>
+                <button type="button" class="snack-preset" data-name="Samosa Plate" data-price="40">Samosa</button>
+                <button type="button" class="snack-preset" data-name="Cold Coffee" data-price="90">Cold Coffee</button>
+                <button type="button" class="snack-preset" data-name="Peri Peri Fries" data-price="120">Fries</button>
+              </div>
+              <button type="submit" class="btn btn-primary">Add Item</button>
+            </div>
+          </form>
+
+          <div id="unassigned-banner" class="alert-banner hidden" role="status">
+            <strong>Heads up:</strong> <span id="unassigned-banner-text"></span>
+          </div>
+
+          <div id="items-list" class="items-list" aria-live="polite"></div>
+        </div>
+
+        <!-- Step 3: Taxes & Extra Charges (Split Evenly) -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>3. Taxes &amp; Extra Charges</h2>
+              <p class="card-hint">Taxes and extra charges are split <strong>evenly</strong> across all participants.</p>
+            </div>
+            <span class="count-pill" id="extras-total-pill">0.00</span>
+          </div>
+
+          <div class="tax-row">
+            <label class="field field-grow">
+              <span class="field-label">Tax / GST Label</span>
+              <input type="text" id="tax-label" value="GST / Tax" placeholder="GST / Tax" />
+            </label>
+
+            <label class="field field-mode">
+              <span class="field-label">Type</span>
+              <select id="tax-mode">
+                <option value="percent">% of Subtotal</option>
+                <option value="flat">Flat Amount</option>
+              </select>
+            </label>
+
+            <label class="field field-value">
+              <span class="field-label">Value</span>
+              <input type="number" id="tax-value" min="0" step="0.01" value="5" placeholder="0" />
+            </label>
+          </div>
+
+          <div class="divider-line"></div>
+
+          <div class="extras-header">
+            <span class="field-label">Additional Charges (Packaging, Delivery, Service, Tip)</span>
+          </div>
+
+          <form id="extra-form" class="inline-form extra-form" autocomplete="off">
+            <input type="text" id="extra-name" placeholder="e.g., Packaging Fee, Service Charge" />
+            <select id="extra-mode" aria-label="Charge type">
+              <option value="flat">Flat</option>
+              <option value="percent">%</option>
+            </select>
+            <input type="number" id="extra-value" min="0" step="0.01" placeholder="Amount" />
+            <button type="submit" class="btn btn-secondary">Add Charge</button>
+          </form>
+
+          <div id="extras-list" class="extras-list" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- Right Column: Live Thermal Receipt Card -->
+      <aside class="receipt-column" aria-label="Thermal receipt summary">
+        <div class="receipt-sticky">
+          <div class="receipt-actions-bar">
+            <button type="button" id="btn-copy-receipt" class="btn btn-primary">
+              Copy Receipt Text
+            </button>
+            <button type="button" id="btn-copy-compact" class="btn btn-secondary">
+              Copy Quick Split
+            </button>
+            <button type="button" id="btn-download-png" class="btn btn-ghost" title="Save receipt as PNG image">
+              Save PNG
+            </button>
+            <button type="button" id="btn-print" class="btn btn-ghost" title="Print receipt">
+              Print
+            </button>
+          </div>
+
+          <div class="receipt-paper-wrapper">
+            <div class="receipt-serrated-top" aria-hidden="true"></div>
+            <article id="thermal-receipt" class="thermal-receipt" aria-live="polite">
+              <!-- Populated dynamically -->
+            </article>
+            <div class="receipt-serrated-bottom" aria-hidden="true"></div>
+          </div>
+
+          <p class="receipt-footnote">
+            Rounding differences (1 cent/paisa) are distributed deterministically so participant totals always equal the exact grand total.
+          </p>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
